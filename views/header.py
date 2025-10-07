@@ -34,30 +34,9 @@ class Header(ctk.CTkFrame):
         self.nav_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.nav_frame.pack(side="left", expand=True)
         
-        nav_items = [
-            ("Home", "home"),
-            ("Adoption", "adoption"),
-            ("Services", "services"),
-            ("Products", "products"),
-            ("Contact", "contact")
-        ]
-        
+        # Different nav items for admin vs regular users
         self.nav_buttons = {}
-        for text, page in nav_items:
-            btn = ctk.CTkButton(
-                self.nav_frame,
-                text=text,
-                fg_color="transparent",
-                hover_color=HOVER_GRAY,
-                text_color=TEXT_GRAY_300,
-                font=ctk.CTkFont(size=14, weight="normal"),
-                width=80,
-                height=35,
-                corner_radius=8,
-                command=lambda p=page: self._nav_click(p)
-            )
-            btn.pack(side="left", padx=5)
-            self.nav_buttons[page] = btn
+        self._create_nav_buttons()
         
         # Right side: Wishlist, Cart, Auth/Profile
         self.right_frame = ctk.CTkFrame(self, fg_color="transparent")
@@ -112,12 +91,54 @@ class Header(ctk.CTkFrame):
         
         self.update_display()
     
+    def _create_nav_buttons(self):
+        """Create navigation buttons based on user role"""
+        # Clear existing buttons
+        for widget in self.nav_frame.winfo_children():
+            widget.destroy()
+        self.nav_buttons.clear()
+        
+        # Determine nav items based on user role
+        if app_state.current_user and app_state.current_user.is_admin:
+            # Admin sees only Admin Dashboard
+            nav_items = [
+                ("Admin Dashboard", "admin")
+            ]
+        else:
+            # Regular users see all pages
+            nav_items = [
+                ("Home", "home"),
+                ("Adoption", "adoption"),
+                ("Services", "services"),
+                ("Products", "products"),
+                ("Contact", "contact")
+            ]
+        
+        for text, page in nav_items:
+            btn = ctk.CTkButton(
+                self.nav_frame,
+                text=text,
+                fg_color="transparent",
+                hover_color=HOVER_GRAY,
+                text_color=TEXT_GRAY_300,
+                font=ctk.CTkFont(size=14, weight="normal"),
+                width=120 if page == "admin" else 80,
+                height=35,
+                corner_radius=8,
+                command=lambda p=page: self._nav_click(p)
+            )
+            btn.pack(side="left", padx=5)
+            self.nav_buttons[page] = btn
+    
     def _nav_click(self, page):
         """Handle navigation click"""
         self.app.navigate_to(page)
     
     def update_display(self):
         """Update header display based on state"""
+        # Recreate nav buttons if user role changed
+        self._create_nav_buttons()
+        
         # Update navigation button states
         for page, btn in self.nav_buttons.items():
             if page == self.app.current_page_name:
@@ -133,43 +154,53 @@ class Header(ctk.CTkFrame):
                     font=ctk.CTkFont(size=14, weight="normal")
                 )
         
-        # Update wishlist badge
-        wishlist_count = len(app_state.wishlist)
-        if self.wishlist_badge:
-            self.wishlist_badge.destroy()
-            self.wishlist_badge = None
+        # Hide wishlist and cart for admin users
+        is_admin = app_state.current_user and app_state.current_user.is_admin
         
-        if wishlist_count > 0:
-            self.wishlist_badge = ctk.CTkLabel(
-                self.wishlist_frame,
-                text=str(wishlist_count),
-                font=ctk.CTkFont(size=10, weight="bold"),
-                fg_color=YELLOW_PRIMARY,
-                text_color="black",
-                width=20,
-                height=20,
-                corner_radius=10
-            )
-            self.wishlist_badge.place(relx=0.7, rely=0.2, anchor="center")
-        
-        # Update cart badge
-        cart_count = sum(item.quantity for item in app_state.cart)
-        if self.cart_badge:
-            self.cart_badge.destroy()
-            self.cart_badge = None
-        
-        if cart_count > 0:
-            self.cart_badge = ctk.CTkLabel(
-                self.cart_frame,
-                text=str(cart_count),
-                font=ctk.CTkFont(size=10, weight="bold"),
-                fg_color=YELLOW_PRIMARY,
-                text_color="black",
-                width=20,
-                height=20,
-                corner_radius=10
-            )
-            self.cart_badge.place(relx=0.7, rely=0.2, anchor="center")
+        if is_admin:
+            self.wishlist_frame.pack_forget()
+            self.cart_frame.pack_forget()
+        else:
+            self.wishlist_frame.pack(side="left", padx=10)
+            self.cart_frame.pack(side="left", padx=10)
+            
+            # Update wishlist badge
+            wishlist_count = len(app_state.wishlist)
+            if self.wishlist_badge:
+                self.wishlist_badge.destroy()
+                self.wishlist_badge = None
+            
+            if wishlist_count > 0:
+                self.wishlist_badge = ctk.CTkLabel(
+                    self.wishlist_frame,
+                    text=str(wishlist_count),
+                    font=ctk.CTkFont(size=10, weight="bold"),
+                    fg_color=YELLOW_PRIMARY,
+                    text_color="black",
+                    width=20,
+                    height=20,
+                    corner_radius=10
+                )
+                self.wishlist_badge.place(relx=0.7, rely=0.2, anchor="center")
+            
+            # Update cart badge
+            cart_count = sum(item.quantity for item in app_state.cart)
+            if self.cart_badge:
+                self.cart_badge.destroy()
+                self.cart_badge = None
+            
+            if cart_count > 0:
+                self.cart_badge = ctk.CTkLabel(
+                    self.cart_frame,
+                    text=str(cart_count),
+                    font=ctk.CTkFont(size=10, weight="bold"),
+                    fg_color=YELLOW_PRIMARY,
+                    text_color="black",
+                    width=20,
+                    height=20,
+                    corner_radius=10
+                )
+                self.cart_badge.place(relx=0.7, rely=0.2, anchor="center")
         
         # Update auth/profile section
         if self.auth_button:
@@ -242,18 +273,23 @@ class Header(ctk.CTkFrame):
             border_color=BORDER_GRAY
         )
         
-        # Manage Bookings button
-        manage_bookings_btn = ctk.CTkButton(
-            self.dropdown_menu,
-            text="📅 Manage Bookings",
-            font=ctk.CTkFont(size=14),
-            fg_color="transparent",
-            hover_color=HOVER_GRAY,
-            text_color=TEXT_GRAY_300,
-            anchor="w",
-            command=self._manage_bookings
-        )
-        manage_bookings_btn.pack(fill="x", padx=10, pady=(10, 5))
+        # Show different menu items based on user role
+        if app_state.current_user and app_state.current_user.is_admin:
+            # Admin only sees logout (already on dashboard)
+            pass
+        else:
+            # Regular users see Manage Bookings
+            manage_bookings_btn = ctk.CTkButton(
+                self.dropdown_menu,
+                text="📅 Manage Bookings",
+                font=ctk.CTkFont(size=14),
+                fg_color="transparent",
+                hover_color=HOVER_GRAY,
+                text_color=TEXT_GRAY_300,
+                anchor="w",
+                command=self._manage_bookings
+            )
+            manage_bookings_btn.pack(fill="x", padx=10, pady=(10, 5))
         
         logout_btn = ctk.CTkButton(
             self.dropdown_menu,
@@ -292,6 +328,11 @@ class Header(ctk.CTkFrame):
             self.dropdown_menu = None
         self.dropdown_open = False
         self.winfo_toplevel().unbind("<Button-1>")
+    
+    def _open_admin(self):
+        """Navigate to admin dashboard"""
+        self._close_dropdown()
+        self.app.navigate_to("admin")
     
     def _manage_bookings(self):
         """Navigate to manage bookings page"""

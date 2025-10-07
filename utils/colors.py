@@ -14,6 +14,8 @@ YELLOW_DARK = "#d97706"  # Yellow-600
 
 # Text colors
 TEXT_WHITE = "#ffffff"
+TEXT_PRIMARY = "#ffffff"  # Primary text color (white)
+TEXT_SECONDARY = "#9ca3af"  # Secondary text color (gray)
 TEXT_GRAY_300 = "#d1d5db"
 TEXT_GRAY_400 = "#9ca3af"
 TEXT_GRAY_500 = "#6b7280"
@@ -25,8 +27,14 @@ BORDER_GRAY_LIGHT = "#6b7280"
 
 # Status colors
 GREEN_SUCCESS = "#10b981"
+SUCCESS_GREEN = "#10b981"  # Alias for consistency
+SUCCESS_GREEN_HOVER = "#059669"
 RED_ERROR = "#ef4444"
+ERROR_RED = "#ef4444"  # Alias for consistency
+ERROR_RED_HOVER = "#dc2626"
 BLUE_INFO = "#3b82f6"
+PRIMARY_BLUE = "#3b82f6"  # Alias for consistency
+PRIMARY_BLUE_HOVER = "#2563eb"
 
 # Hover and active states
 HOVER_GRAY = "#374151"

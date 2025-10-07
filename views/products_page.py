@@ -12,12 +12,9 @@ class ProductsPage(ctk.CTkFrame):
     def __init__(self, parent, app):
         super().__init__(parent, fg_color="transparent")
         self.app = app
-        self.products = [
-            Product(id='prod_01', name='Premium Pet Food', price=1500.00, image='assets/products/petfood.png'),
-            Product(id='prod_02', name='Nutritious Pet Food', price=1350.00, image='assets/products/petfood.png'),
-            Product(id='prod_03', name='Organic Pet Food', price=1800.00, image='assets/products/petfood.png'),
-            Product(id='prod_04', name='Gourmet Pet Food', price=2000.00, image='assets/products/petfood.png'),
-        ]
+        # Load products from data manager
+        from models.data_manager import data_manager
+        self.products = data_manager.get_all_products()
         self._create_widgets()
     
     def _create_widgets(self):

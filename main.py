@@ -23,6 +23,7 @@ from views.manage_bookings_page import ManageBookingsPage
 from views.auth_modal import AuthModal
 from views.profile_modal import ProfileModal
 from views.toast_container import ToastContainer
+from views.admin_page import AdminPage
 
 class OnlyPetsApp(ctk.CTk):
     def __init__(self):
@@ -69,8 +70,11 @@ class OnlyPetsApp(ctk.CTk):
         # Configure window close protocol
         self.protocol("WM_DELETE_WINDOW", self._on_closing)
         
-        # Show initial page
-        self.navigate_to("home")
+        # Show initial page - admin goes to dashboard, others to home
+        if app_state.current_user and app_state.current_user.is_admin:
+            self.navigate_to("admin")
+        else:
+            self.navigate_to("home")
         
     def _create_widgets(self):
         """Create main UI components"""
@@ -130,6 +134,12 @@ class OnlyPetsApp(ctk.CTk):
         if hasattr(self, 'toast_container'):
             self.toast_container.update_toasts()
         
+        # Check for admin redirect
+        if app_state.redirect_to_admin:
+            app_state.redirect_to_admin = False  # Reset flag
+            self.navigate_to("admin")
+            return
+        
         # Show/hide auth modal
         if app_state.is_auth_modal_open:
             if not self.auth_modal or not self.auth_modal.winfo_exists():
@@ -186,6 +196,8 @@ class OnlyPetsApp(ctk.CTk):
             self.current_page = BookingPage(self.content_scroll, self, booking_type, booking_id)
         elif page_name == "manage_bookings":
             self.current_page = ManageBookingsPage(self.content_scroll, self)
+        elif page_name == "admin":
+            self.current_page = AdminPage(self.content_scroll, self)
         
         if self.current_page:
             self.current_page.pack(fill="both", expand=True)

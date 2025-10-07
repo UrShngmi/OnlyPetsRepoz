@@ -1,0 +1,56 @@
+[
+  {
+    "id": "prod_01",
+    "name": "Premium Dog Food",
+    "description": "High-quality nutrition for your dog",
+    "price": 2500.0,
+    "category": "Food",
+    "stock": 50,
+    "image": "assets/products/dog_food.png"
+  },
+  {
+    "id": "prod_02",
+    "name": "Cat Scratching Post",
+    "description": "Durable scratching post for cats",
+    "price": 1800.0,
+    "category": "Toys",
+    "stock": 30,
+    "image": "assets/products/scratching_post.png"
+  },
+  {
+    "id": "prod_03",
+    "name": "Pet Carrier",
+    "description": "Comfortable carrier for travel",
+    "price": 3500.0,
+    "category": "Accessories",
+    "stock": 20,
+    "image": "assets/products/carrier.png"
+  },
+  {
+    "id": "prod_04",
+    "name": "Dog Leash & Collar Set",
+    "description": "Stylish and durable leash and collar",
+    "price": 1200.0,
+    "category": "Accessories",
+    "stock": 40,
+    "image": "assets/products/leash_collar.png"
+  },
+  {
+    "id": "prod_05",
+    "name": "Cat Litter Box",
+    "description": "Easy-to-clean litter box",
+    "price": 1500.0,
+    "category": "Accessories",
+    "stock": 25,
+    "image": "assets/products/litter_box.png"
+  },
+  {
+    "id": "prod_06",
+    "name": "Pet Bed",
+    "description": "Comfortable orthopedic pet bed",
+    "price": 2800.0,
+    "category": "Furniture",
+    "stock": 15,
+    "image": "assets/products/pet_bed.png"
+  }
+]

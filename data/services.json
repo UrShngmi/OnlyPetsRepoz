@@ -1,0 +1,67 @@
+[
+  {
+    "id": "service_01",
+    "name": "Full Grooming Package",
+    "description": "A complete pampering session for your pet.",
+    "price": 1500.0,
+    "duration": 120,
+    "activities": [
+      "Warm bath",
+      "Haircut",
+      "Nail trim"
+    ],
+    "image_url": "assets/services/grooming.png"
+  },
+  {
+    "id": "service_02",
+    "name": "Annual Health Checkup",
+    "description": "A comprehensive veterinary examination.",
+    "price": 2500.0,
+    "duration": 45,
+    "activities": [
+      "Physical exam",
+      "Vaccinations",
+      "Parasite check"
+    ],
+    "image_url": "assets/services/checkup.png"
+  },
+  {
+    "id": "service_03",
+    "name": "Basic Obedience Training",
+    "description": "A 4-week group course for essential commands.",
+    "price": 8000.0,
+    "duration": 60,
+    "activities": [
+      "Sit, stay, come",
+      "Leash manners",
+      "Socialization"
+    ],
+    "image_url": "assets/services/training.png"
+  },
+  {
+    "id": "service_04",
+    "name": "Pet Sitting (Per Day)",
+    "description": "Peace of mind while you're away.",
+    "price": 1000.0,
+    "duration": 1440,
+    "activities": [
+      "Two walks",
+      "Playtime",
+      "Feeding"
+    ],
+    "image_url": "assets/services/sitting.png"
+  },
+  {
+    "id": "service_05",
+    "name": "Dog Walking (30 min)",
+    "description": "A refreshing 30-minute walk for your dog.",
+    "price": 500.0,
+    "duration": 30,
+    "activities": [
+      "30-min walk",
+      "Water break",
+      "Paw wipe-down"
+    ],
+    "image_url": "assets/services/walking.png"
+  }
+]

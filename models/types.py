@@ -32,6 +32,9 @@ class Product:
     name: str
     price: float
     image: str
+    description: str = ""
+    category: str = ""
+    stock: int = 0
 
 @dataclass
 class CartItem:
@@ -48,7 +51,22 @@ class Booking:
     time_slot: Literal['morning', 'afternoon']
     id: str = ""
     user_id: str = ""
-    status: str = "confirmed"  # confirmed, cancelled
+    user_name: str = ""
+    user_email: str = ""
+    service_name: str = ""
+    status: str = "confirmed"  # confirmed, cancelled, completed
+
+@dataclass
+class AdoptionRequest:
+    id: str
+    pet_id: str
+    pet_name: str
+    user_id: str
+    user_name: str
+    user_email: str
+    request_date: str  # YYYY-MM-DD
+    status: str = "pending"  # pending, approved, rejected
+    notes: str = ""
 
 @dataclass
 class User:
@@ -57,6 +75,7 @@ class User:
     username: str
     profile_picture: str  # path to image file
     password: str = ""  # In real app, this would be hashed
+    is_admin: bool = False  # Admin access flag
 
 ToastType = Literal['success', 'error', 'info']
 

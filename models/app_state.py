@@ -23,6 +23,7 @@ class AppState:
         self.current_user: Optional[User] = None
         self.is_auth_modal_open: bool = False
         self.is_profile_modal_open: bool = False
+        self.redirect_to_admin: bool = False  # Flag to redirect admin users
         
         # Callbacks for UI updates
         self.on_state_change: Optional[Callable] = None
@@ -66,6 +67,7 @@ class AppState:
                     'username': self.current_user.username,
                     'profile_picture': self.current_user.profile_picture,
                     'password': self.current_user.password,
+                    'is_admin': self.current_user.is_admin,
                     'is_current': True
                 }
                 
@@ -86,8 +88,25 @@ class AppState:
             print(f"Error saving users: {e}")
     
     def _load_sample_data(self):
-        """Load sample pets and services data"""
-        # Sample pets - matching actual asset folder structure
+        """Load pets and services data from data manager"""
+        # Import data manager
+        from models.data_manager import data_manager
+        
+        # Load pets from JSON
+        self.pets = data_manager.get_all_pets()
+        
+        # Load services from JSON
+        self.services = data_manager.get_all_services()
+        
+        # If no data exists, create sample data (legacy code below for reference)
+        if len(self.pets) > 0 and len(self.services) > 0:
+            # Add a sample booking for conflict testing
+            today = datetime.now()
+            conflict_date = (today + timedelta(days=5)).strftime('%Y-%m-%d')
+            self.bookings.append(Booking(service_id='service_01', date=conflict_date, time_slot='morning'))
+            return
+        
+        # Legacy sample pets - matching actual asset folder structure
         pets_data = [
             {"id": "pet_01", "name": "Buddy", "species": "Dog", "breed": "Golden Retriever", "age": 3, 
              "description": "Buddy is a friendly and energetic golden retriever who loves to play fetch and go on long walks. He's great with kids and other pets.", 
@@ -359,7 +378,14 @@ class AppState:
             self.current_user = User(**{k: v for k, v in user_data.items() if k != 'is_current'})
             self._save_users()
             self.is_auth_modal_open = False
-            self.add_toast(f'Welcome back, {self.current_user.username}!', 'success')
+            
+            # Check if user is admin and set redirect flag
+            if self.current_user.is_admin:
+                self.redirect_to_admin = True
+                self.add_toast(f'Welcome back, Admin {self.current_user.username}!', 'success')
+            else:
+                self.add_toast(f'Welcome back, {self.current_user.username}!', 'success')
+            
             self.notify_change()
             return True
         else:
