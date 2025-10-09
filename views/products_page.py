@@ -14,7 +14,16 @@ class ProductsPage(ctk.CTkFrame):
         self.app = app
         # Load products from data manager
         from models.data_manager import data_manager
-        self.products = data_manager.get_all_products()
+        app_state.products = data_manager.get_all_products()
+        self._create_widgets()
+    
+    def refresh_data(self):
+        """Refresh products data"""
+        from models.data_manager import data_manager
+        app_state.products = data_manager.get_all_products()
+        # Refresh the display
+        for widget in self.winfo_children():
+            widget.destroy()
         self._create_widgets()
     
     def _create_widgets(self):
@@ -43,7 +52,7 @@ class ProductsPage(ctk.CTkFrame):
         for i in range(4):
             products_grid.grid_columnconfigure(i, weight=1)
         
-        for i, product in enumerate(self.products):
+        for i, product in enumerate(app_state.products):
             col = i % 4
             
             product_card = self._create_product_card(products_grid, product)
@@ -105,17 +114,31 @@ class ProductsPage(ctk.CTkFrame):
         )
         price_label.pack(fill="x", pady=(10, 0))
         
+        # Stock information
+        stock_text = f"Stock: {product.stock}" if product.stock > 0 else "Out of Stock"
+        stock_color = TEXT_SECONDARY if product.stock > 0 else ERROR_RED
+        stock_label = ctk.CTkLabel(
+            content_frame,
+            text=stock_text,
+            font=ctk.CTkFont(size=12),
+            text_color=stock_color,
+            anchor="w"
+        )
+        stock_label.pack(fill="x", pady=(5, 0))
+        
         # Add to cart button
+        is_out_of_stock = product.stock <= 0
         add_btn = ctk.CTkButton(
             content_frame,
-            text="Add to Cart",
+            text="Out of Stock" if is_out_of_stock else "Add to Cart",
             font=ctk.CTkFont(size=14, weight="bold"),
-            fg_color=YELLOW_PRIMARY,
-            hover_color=YELLOW_HOVER,
-            text_color="black",
+            fg_color=BORDER_GRAY if is_out_of_stock else YELLOW_PRIMARY,
+            hover_color=BORDER_GRAY if is_out_of_stock else YELLOW_HOVER,
+            text_color=TEXT_SECONDARY if is_out_of_stock else "black",
             height=40,
             corner_radius=8,
-            command=lambda p=product: self._add_to_cart(p)
+            command=None if is_out_of_stock else lambda p=product: self._add_to_cart(p),
+            state="disabled" if is_out_of_stock else "normal"
         )
         add_btn.pack(fill="x", pady=(15, 0))
         

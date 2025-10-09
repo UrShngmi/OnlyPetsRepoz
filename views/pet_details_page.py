@@ -12,6 +12,11 @@ class PetDetailsPage(ctk.CTkFrame):
         super().__init__(parent, fg_color="transparent")
         self.app = app
         print(f"PetDetailsPage: Looking for pet with ID: {pet_id}")  # Debug
+        
+        # Refresh pets data from data manager to ensure we have latest data
+        from models.data_manager import data_manager
+        app_state.pets = data_manager.get_all_pets()
+        
         self.pet = next((p for p in app_state.pets if p.id == pet_id), None)
         self.active_image_index = 0
         

@@ -6,6 +6,8 @@ from tkinter import filedialog, messagebox
 from utils.colors import *
 from models.data_manager import data_manager
 from models.app_state import app_state
+from views.admin_adoption_modal import AdoptionApprovalModal
+from views.admin_rejection_modal import AdoptionRejectionModal
 import os
 
 class AdminPage(ctk.CTkFrame):
@@ -16,8 +18,28 @@ class AdminPage(ctk.CTkFrame):
         self.selected_item = None
         self.edit_mode = False
         
+        # Sorting state
+        self.adoption_sort_by = "date"  # date, status, name
+        self.adoption_sort_order = "desc"  # asc, desc
+        self.booking_sort_by = "date"  # date, status, service
+        self.booking_sort_order = "desc"  # asc, desc
+        
         self._create_widgets()
+        self._update_list_header()
         self._load_pets_data()
+    
+    def refresh_data(self):
+        """Refresh current tab data - called when admin page becomes active"""
+        if self.current_tab == "pets":
+            self._load_pets_data()
+        elif self.current_tab == "services":
+            self._load_services_data()
+        elif self.current_tab == "products":
+            self._load_products_data()
+        elif self.current_tab == "adoptions":
+            self._load_adoptions_data()
+        elif self.current_tab == "bookings":
+            self._load_bookings_data()
     
     def _create_widgets(self):
         """Create admin dashboard UI"""
@@ -59,29 +81,37 @@ class AdminPage(ctk.CTkFrame):
             btn.pack(side="left", padx=5, pady=5)
             self.tab_buttons[tab_id] = btn
         
-        # Content Area
+        # Content Area - Use grid for better space management
         self.content_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.content_frame.pack(fill="both", expand=True)
         
+        # Configure grid weights for proper expansion
+        self.content_frame.grid_columnconfigure(0, weight=2, minsize=350)  # List panel - 40% width
+        self.content_frame.grid_columnconfigure(1, weight=3, minsize=500)  # Form panel - 60% width
+        self.content_frame.grid_rowconfigure(0, weight=1)
+        
+        # Main Panel - Will be used for full-width display for adoptions/bookings
+        self.main_panel = ctk.CTkFrame(self.content_frame, fg_color=BG_SECONDARY, corner_radius=10)
+        
         # Left Panel - List
-        self.list_frame = ctk.CTkFrame(self.content_frame, fg_color=BG_SECONDARY, corner_radius=10, width=400)
-        self.list_frame.pack(side="left", fill="both", expand=False, padx=(0, 10))
-        self.list_frame.pack_propagate(False)
+        self.list_frame = ctk.CTkFrame(self.content_frame, fg_color=BG_SECONDARY, corner_radius=10)
+        self.list_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
         
         # List Header
-        list_header = ctk.CTkFrame(self.list_frame, fg_color="transparent")
-        list_header.pack(fill="x", padx=15, pady=15)
+        self.list_header = ctk.CTkFrame(self.list_frame, fg_color="transparent")
+        self.list_header.pack(fill="x", padx=15, pady=15)
         
-        list_title = ctk.CTkLabel(
-            list_header,
+        self.list_title = ctk.CTkLabel(
+            self.list_header,
             text="Items",
             font=("Arial", 18, "bold"),
             text_color=TEXT_PRIMARY
         )
-        list_title.pack(side="left")
+        self.list_title.pack(side="left")
         
-        add_btn = ctk.CTkButton(
-            list_header,
+        # Add button (will be shown/hidden dynamically)
+        self.add_btn = ctk.CTkButton(
+            self.list_header,
             text="+ Add New",
             fg_color=SUCCESS_GREEN,
             hover_color=SUCCESS_GREEN_HOVER,
@@ -90,7 +120,8 @@ class AdminPage(ctk.CTkFrame):
             height=35,
             command=self._add_new_item
         )
-        add_btn.pack(side="right")
+        # Initially hidden, will be shown for appropriate tabs
+        self.add_btn.pack_forget()
         
         # Scrollable List
         self.list_scroll = ctk.CTkScrollableFrame(
@@ -103,7 +134,7 @@ class AdminPage(ctk.CTkFrame):
         
         # Right Panel - Form
         self.form_frame = ctk.CTkFrame(self.content_frame, fg_color=BG_SECONDARY, corner_radius=10)
-        self.form_frame.pack(side="right", fill="both", expand=True)
+        self.form_frame.grid(row=0, column=1, sticky="nsew")
         
         # Form Header
         form_header = ctk.CTkFrame(self.form_frame, fg_color="transparent")
@@ -126,6 +157,27 @@ class AdminPage(ctk.CTkFrame):
         )
         self.form_scroll.pack(fill="both", expand=True, padx=20, pady=(0, 20))
         
+        # Main Panel Header (for full-width tabs)
+        self.main_header = ctk.CTkFrame(self.main_panel, fg_color="transparent")
+        self.main_header.pack(fill="x", padx=20, pady=20)
+        
+        self.main_title = ctk.CTkLabel(
+            self.main_header,
+            text="Items",
+            font=("Arial", 18, "bold"),
+            text_color=TEXT_PRIMARY
+        )
+        self.main_title.pack(side="left")
+        
+        # Main Panel Content (scrollable)
+        self.main_scroll = ctk.CTkScrollableFrame(
+            self.main_panel,
+            fg_color="transparent",
+            scrollbar_button_color=BORDER_GRAY,
+            scrollbar_button_hover_color=BORDER_GRAY_LIGHT
+        )
+        self.main_scroll.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+        
         # Form fields will be dynamically created based on tab
         self.form_fields = {}
     
@@ -141,6 +193,9 @@ class AdminPage(ctk.CTkFrame):
                 btn.configure(fg_color=PRIMARY_BLUE)
             else:
                 btn.configure(fg_color="transparent")
+        
+        # Update list header title and add button visibility
+        self._update_list_header()
         
         # Reload data
         if tab_id == "pets":
@@ -372,16 +427,70 @@ class AdminPage(ctk.CTkFrame):
     
     def _load_adoptions_data(self):
         """Load adoption requests into list"""
-        # Clear list
-        for widget in self.list_scroll.winfo_children():
+        # Clear main scroll (full-width display)
+        for widget in self.main_scroll.winfo_children():
             widget.destroy()
+        
+        # Add sorting controls
+        sort_frame = ctk.CTkFrame(self.main_scroll, fg_color=BG_SECONDARY, corner_radius=8)
+        sort_frame.pack(fill="x", pady=(0, 10))
+        
+        ctk.CTkLabel(
+            sort_frame,
+            text="Sort by:",
+            font=("Arial", 11, "bold"),
+            text_color=TEXT_SECONDARY
+        ).pack(side="left", padx=(10, 5))
+        
+        # Sort buttons with enhanced indicators
+        sort_options = [
+            ("📅 Date", "date"),
+            ("🏷️ Status", "status"),
+            ("👤 Name", "name")
+        ]
+        
+        for label, sort_key in sort_options:
+            is_active = self.adoption_sort_by == sort_key
+            
+            # Create descriptive sort indicator
+            if is_active:
+                if sort_key == "date":
+                    indicator = " ⬇️ Newest First" if self.adoption_sort_order == "desc" else " ⬆️ Oldest First"
+                elif sort_key == "status":
+                    # Status sorting: approved, pending, rejected, etc.
+                    indicator = " ⬇️ Z→A" if self.adoption_sort_order == "desc" else " ⬆️ A→Z"
+                elif sort_key == "name":
+                    # Name sorting: A-Z means ascending (asc), Z-A means descending (desc)
+                    indicator = " ⬇️ Z→A" if self.adoption_sort_order == "desc" else " ⬆️ A→Z"
+            else:
+                indicator = ""
+            
+            btn = ctk.CTkButton(
+                sort_frame,
+                text=f"{label}{indicator}",
+                fg_color=PRIMARY_BLUE if is_active else "transparent",
+                hover_color=PRIMARY_BLUE_HOVER,
+                corner_radius=6,
+                width=150 if is_active else 100,
+                height=30,
+                command=lambda k=sort_key: self._sort_adoptions(k)
+            )
+            btn.pack(side="left", padx=2)
         
         # Load adoption requests
         requests = data_manager.get_all_adoption_requests()
         
+        # Sort requests
+        if self.adoption_sort_by == "date":
+            requests.sort(key=lambda r: r.created_at or "", reverse=(self.adoption_sort_order == "desc"))
+        elif self.adoption_sort_by == "status":
+            requests.sort(key=lambda r: r.status, reverse=(self.adoption_sort_order == "desc"))
+        elif self.adoption_sort_by == "name":
+            requests.sort(key=lambda r: r.full_name, reverse=(self.adoption_sort_order == "desc"))
+        
         for request in requests:
             item_frame = ctk.CTkFrame(
-                self.list_scroll,
+                self.main_scroll,
                 fg_color=BG_PRIMARY,
                 corner_radius=8,
                 height=100
@@ -393,9 +502,13 @@ class AdminPage(ctk.CTkFrame):
             info_frame = ctk.CTkFrame(item_frame, fg_color="transparent")
             info_frame.pack(side="left", fill="both", expand=True, padx=15, pady=10)
             
+            # Get pet name
+            pet = data_manager.get_pet_by_id(request.pet_id)
+            pet_name = pet.name if pet else "Unknown Pet"
+            
             name_label = ctk.CTkLabel(
                 info_frame,
-                text=f"{request.pet_name} - {request.user_name}",
+                text=f"🐾 {pet_name} - {request.full_name}",
                 font=("Arial", 14, "bold"),
                 text_color=TEXT_PRIMARY,
                 anchor="w"
@@ -404,12 +517,23 @@ class AdminPage(ctk.CTkFrame):
             
             details_label = ctk.CTkLabel(
                 info_frame,
-                text=f"{request.user_email} • {request.request_date}",
+                text=f"📧 {request.email} • 📞 {request.phone}",
                 font=("Arial", 11),
                 text_color=TEXT_SECONDARY,
                 anchor="w"
             )
             details_label.pack(anchor="w")
+            
+            # Show visit schedule if approved
+            if request.status == "approved" and request.visit_date:
+                visit_label = ctk.CTkLabel(
+                    info_frame,
+                    text=f"📅 Visit: {request.visit_date} at {request.visit_time}",
+                    font=("Arial", 11),
+                    text_color=SUCCESS_GREEN,
+                    anchor="w"
+                )
+                visit_label.pack(anchor="w")
             
             status_color = SUCCESS_GREEN if request.status == "approved" else (ERROR_RED if request.status == "rejected" else YELLOW_PRIMARY)
             status_label = ctk.CTkLabel(
@@ -462,31 +586,83 @@ class AdminPage(ctk.CTkFrame):
             )
             delete_btn.pack(side="left", padx=2)
         
-        # Clear form (no form needed for adoptions)
-        for widget in self.form_scroll.winfo_children():
-            widget.destroy()
-        
-        info_label = ctk.CTkLabel(
-            self.form_scroll,
-            text="Select an adoption request to view details.\n\nApprove or reject pending requests.",
-            font=("Arial", 14),
-            text_color=TEXT_SECONDARY,
-            justify="center"
-        )
-        info_label.pack(expand=True, pady=50)
+        # Add info message at the bottom if no requests
+        if not requests:
+            info_label = ctk.CTkLabel(
+                self.main_scroll,
+                text="No adoption requests found.\n\nRequests will appear here when users submit adoption applications.",
+                font=("Arial", 14),
+                text_color=TEXT_SECONDARY,
+                justify="center"
+            )
+            info_label.pack(expand=True, pady=50)
     
     def _load_bookings_data(self):
         """Load service bookings into list"""
-        # Clear list
-        for widget in self.list_scroll.winfo_children():
+        # Clear main scroll (full-width display)
+        for widget in self.main_scroll.winfo_children():
             widget.destroy()
+        
+        # Add sorting controls
+        sort_frame = ctk.CTkFrame(self.main_scroll, fg_color=BG_SECONDARY, corner_radius=8)
+        sort_frame.pack(fill="x", pady=(0, 10))
+        
+        ctk.CTkLabel(
+            sort_frame,
+            text="Sort by:",
+            font=("Arial", 11, "bold"),
+            text_color=TEXT_SECONDARY
+        ).pack(side="left", padx=(10, 5))
+        
+        # Sort buttons with enhanced indicators
+        sort_options = [
+            ("📅 Date", "date"),
+            ("🏷️ Status", "status"),
+            ("💼 Service", "service")
+        ]
+        
+        for label, sort_key in sort_options:
+            is_active = self.booking_sort_by == sort_key
+            
+            # Create descriptive sort indicator
+            if is_active:
+                if sort_key == "date":
+                    indicator = " ⬇️ Newest First" if self.booking_sort_order == "desc" else " ⬆️ Oldest First"
+                elif sort_key == "status":
+                    # Status sorting: confirmed, completed, cancelled, etc.
+                    indicator = " ⬇️ Z→A" if self.booking_sort_order == "desc" else " ⬆️ A→Z"
+                elif sort_key == "service":
+                    # Service name sorting: A-Z means ascending (asc), Z-A means descending (desc)
+                    indicator = " ⬇️ Z→A" if self.booking_sort_order == "desc" else " ⬆️ A→Z"
+            else:
+                indicator = ""
+            
+            btn = ctk.CTkButton(
+                sort_frame,
+                text=f"{label}{indicator}",
+                fg_color=PRIMARY_BLUE if is_active else "transparent",
+                hover_color=PRIMARY_BLUE_HOVER,
+                corner_radius=6,
+                width=160 if is_active else 110,
+                height=30,
+                command=lambda k=sort_key: self._sort_bookings(k)
+            )
+            btn.pack(side="left", padx=2)
         
         # Load bookings
         bookings = data_manager.get_all_bookings()
         
+        # Sort bookings
+        if self.booking_sort_by == "date":
+            bookings.sort(key=lambda b: b.date or "", reverse=(self.booking_sort_order == "desc"))
+        elif self.booking_sort_by == "status":
+            bookings.sort(key=lambda b: b.status, reverse=(self.booking_sort_order == "desc"))
+        elif self.booking_sort_by == "service":
+            bookings.sort(key=lambda b: b.service_id, reverse=(self.booking_sort_order == "desc"))
+        
         for booking in bookings:
             item_frame = ctk.CTkFrame(
-                self.list_scroll,
+                self.main_scroll,
                 fg_color=BG_PRIMARY,
                 corner_radius=8,
                 height=100
@@ -498,32 +674,47 @@ class AdminPage(ctk.CTkFrame):
             info_frame = ctk.CTkFrame(item_frame, fg_color="transparent")
             info_frame.pack(side="left", fill="both", expand=True, padx=15, pady=10)
             
+            # Get service name
+            service = data_manager.get_service_by_id(booking.service_id)
+            service_name = service.name if service else "Unknown Service"
+            
             name_label = ctk.CTkLabel(
                 info_frame,
-                text=f"{booking.service_name} - {booking.user_name}",
+                text=f"💼 {service_name}",
                 font=("Arial", 14, "bold"),
                 text_color=TEXT_PRIMARY,
                 anchor="w"
             )
             name_label.pack(anchor="w")
             
-            details_label = ctk.CTkLabel(
+            # Service booking date and time (prominently displayed under service name)
+            booking_date_label = ctk.CTkLabel(
                 info_frame,
-                text=f"{booking.user_email}",
-                font=("Arial", 11),
-                text_color=TEXT_SECONDARY,
+                text=f"📅 Scheduled: {booking.date} at {booking.time_slot.capitalize()}",
+                font=("Arial", 12, "bold"),
+                text_color=YELLOW_PRIMARY,
                 anchor="w"
             )
-            details_label.pack(anchor="w")
+            booking_date_label.pack(anchor="w", pady=(2, 5))
             
-            schedule_label = ctk.CTkLabel(
+            customer_label = ctk.CTkLabel(
                 info_frame,
-                text=f"📅 {booking.date} • {booking.time_slot.capitalize()}",
+                text=f"👤 {booking.owner_name} • 📧 {booking.owner_email}",
                 font=("Arial", 11),
                 text_color=TEXT_SECONDARY,
                 anchor="w"
             )
-            schedule_label.pack(anchor="w")
+            customer_label.pack(anchor="w")
+            
+            if booking.pet_name:
+                pet_label = ctk.CTkLabel(
+                    info_frame,
+                    text=f"🐾 Pet: {booking.pet_name}",
+                    font=("Arial", 11),
+                    text_color=TEXT_SECONDARY,
+                    anchor="w"
+                )
+                pet_label.pack(anchor="w")
             
             status_color = SUCCESS_GREEN if booking.status == "completed" else (ERROR_RED if booking.status == "cancelled" else PRIMARY_BLUE)
             status_label = ctk.CTkLabel(
@@ -576,18 +767,16 @@ class AdminPage(ctk.CTkFrame):
             )
             delete_btn.pack(side="left", padx=2)
         
-        # Clear form (no form needed for bookings)
-        for widget in self.form_scroll.winfo_children():
-            widget.destroy()
-        
-        info_label = ctk.CTkLabel(
-            self.form_scroll,
-            text="View and manage service bookings.\n\nMark bookings as complete or cancel them.",
-            font=("Arial", 14),
-            text_color=TEXT_SECONDARY,
-            justify="center"
-        )
-        info_label.pack(expand=True, pady=50)
+        # Add info message at the bottom if no bookings
+        if not bookings:
+            info_label = ctk.CTkLabel(
+                self.main_scroll,
+                text="No service bookings found.\n\nBookings will appear here when users schedule services.",
+                font=("Arial", 14),
+                text_color=TEXT_SECONDARY,
+                justify="center"
+            )
+            info_label.pack(expand=True, pady=50)
     
     def _show_pet_form(self, pet=None):
         """Show pet form"""
@@ -1011,46 +1200,16 @@ class AdminPage(ctk.CTkFrame):
     
     # Adoption request actions
     def _approve_adoption(self, request_id):
-        """Approve adoption request"""
-        if messagebox.askyesno("Confirm Approval", "Approve this adoption request?"):
-            request_data = data_manager.get_adoption_request_by_id(request_id)
-            if request_data:
-                updated_data = {
-                    "pet_id": request_data.pet_id,
-                    "pet_name": request_data.pet_name,
-                    "user_id": request_data.user_id,
-                    "user_name": request_data.user_name,
-                    "user_email": request_data.user_email,
-                    "request_date": request_data.request_date,
-                    "status": "approved",
-                    "notes": request_data.notes
-                }
-                if data_manager.update_adoption_request(request_id, updated_data):
-                    app_state.add_toast("Adoption request approved!", 'success')
-                    self._load_adoptions_data()
-                else:
-                    app_state.add_toast("Failed to approve request", 'error')
+        """Approve adoption request with scheduling"""
+        request_data = data_manager.get_adoption_request_by_id(request_id)
+        if request_data:
+            AdoptionApprovalModal(self, request_data, self._load_adoptions_data)
     
     def _reject_adoption(self, request_id):
-        """Reject adoption request"""
-        if messagebox.askyesno("Confirm Rejection", "Reject this adoption request?"):
-            request_data = data_manager.get_adoption_request_by_id(request_id)
-            if request_data:
-                updated_data = {
-                    "pet_id": request_data.pet_id,
-                    "pet_name": request_data.pet_name,
-                    "user_id": request_data.user_id,
-                    "user_name": request_data.user_name,
-                    "user_email": request_data.user_email,
-                    "request_date": request_data.request_date,
-                    "status": "rejected",
-                    "notes": request_data.notes
-                }
-                if data_manager.update_adoption_request(request_id, updated_data):
-                    app_state.add_toast("Adoption request rejected", 'info')
-                    self._load_adoptions_data()
-                else:
-                    app_state.add_toast("Failed to reject request", 'error')
+        """Reject adoption request with reason"""
+        request_data = data_manager.get_adoption_request_by_id(request_id)
+        if request_data:
+            AdoptionRejectionModal(self, request_data, self._load_adoptions_data)
     
     def _delete_adoption(self, request_id):
         """Delete adoption request"""
@@ -1061,6 +1220,16 @@ class AdminPage(ctk.CTkFrame):
             else:
                 app_state.add_toast("Failed to delete request", 'error')
     
+    def _sort_adoptions(self, sort_key):
+        """Sort adoption requests"""
+        if self.adoption_sort_by == sort_key:
+            # Toggle order
+            self.adoption_sort_order = "asc" if self.adoption_sort_order == "desc" else "desc"
+        else:
+            self.adoption_sort_by = sort_key
+            self.adoption_sort_order = "desc"
+        self._load_adoptions_data()
+    
     # Booking actions
     def _complete_booking(self, booking_id):
         """Mark booking as completed"""
@@ -1069,12 +1238,13 @@ class AdminPage(ctk.CTkFrame):
             if booking_data:
                 updated_data = {
                     "service_id": booking_data.service_id,
-                    "service_name": booking_data.service_name,
                     "date": booking_data.date,
                     "time_slot": booking_data.time_slot,
                     "user_id": booking_data.user_id,
-                    "user_name": booking_data.user_name,
-                    "user_email": booking_data.user_email,
+                    "pet_name": booking_data.pet_name,
+                    "owner_name": booking_data.owner_name,
+                    "owner_email": booking_data.owner_email,
+                    "owner_phone": booking_data.owner_phone,
                     "status": "completed"
                 }
                 if data_manager.update_booking(booking_id, updated_data):
@@ -1090,12 +1260,13 @@ class AdminPage(ctk.CTkFrame):
             if booking_data:
                 updated_data = {
                     "service_id": booking_data.service_id,
-                    "service_name": booking_data.service_name,
                     "date": booking_data.date,
                     "time_slot": booking_data.time_slot,
                     "user_id": booking_data.user_id,
-                    "user_name": booking_data.user_name,
-                    "user_email": booking_data.user_email,
+                    "pet_name": booking_data.pet_name,
+                    "owner_name": booking_data.owner_name,
+                    "owner_email": booking_data.owner_email,
+                    "owner_phone": booking_data.owner_phone,
                     "status": "cancelled"
                 }
                 if data_manager.update_booking(booking_id, updated_data):
@@ -1112,3 +1283,51 @@ class AdminPage(ctk.CTkFrame):
                 self._load_bookings_data()
             else:
                 app_state.add_toast("Failed to delete booking", 'error')
+    
+    def _sort_bookings(self, sort_key):
+        """Sort bookings"""
+        if self.booking_sort_by == sort_key:
+            # Toggle order
+            self.booking_sort_order = "asc" if self.booking_sort_order == "desc" else "desc"
+        else:
+            self.booking_sort_by = sort_key
+            self.booking_sort_order = "desc"
+        self._load_bookings_data()
+    
+    def _update_list_header(self):
+        """Update list header based on current tab"""
+        tab_titles = {
+            "pets": "Pets",
+            "services": "Services", 
+            "products": "Products",
+            "adoptions": "Adoption Requests",
+            "bookings": "Service Bookings"
+        }
+        
+        # Show/hide panels based on tab type
+        if self.current_tab in ["adoptions", "bookings"]:
+            # Use full-width main panel for adoptions and bookings
+            self.list_frame.grid_forget()
+            self.form_frame.grid_forget()
+            self.main_panel.grid(row=0, column=0, columnspan=2, sticky="nsew")
+            
+            # Update main panel title
+            self.main_title.configure(text=tab_titles.get(self.current_tab, "Items"))
+        else:
+            # Use split layout for pets, services, products
+            self.main_panel.grid_forget()
+            self.list_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+            self.form_frame.grid(row=0, column=1, sticky="nsew")
+            
+            # Update list title
+            self.list_title.configure(text=tab_titles.get(self.current_tab, "Items"))
+            
+            # Show/hide add button based on tab
+            if self.current_tab in ["pets", "services", "products"]:
+                self.add_btn.pack(side="right")
+            else:
+                self.add_btn.pack_forget()
+    
+    def add_notification(self, notification_data):
+        """Helper method to add notification"""
+        return data_manager.add_notification(notification_data)

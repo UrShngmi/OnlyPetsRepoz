@@ -13,6 +13,10 @@ class CartPage(ctk.CTkFrame):
         self.app = app
         self._create_widgets()
     
+    def refresh_data(self):
+        """Refresh cart data when page becomes active"""
+        self._refresh()
+    
     def _create_widgets(self):
         """Create cart page widgets"""
         # Title
@@ -107,8 +111,9 @@ class CartPage(ctk.CTkFrame):
         summary_title.pack(pady=(30, 20), padx=30)
         
         # Calculate totals
+        from decimal import Decimal
         subtotal = sum(item.price * item.quantity for item in app_state.cart)
-        taxes = subtotal * 0.1
+        taxes = subtotal * Decimal('0.1')
         total = subtotal + taxes
         
         # Subtotal
@@ -297,9 +302,56 @@ class CartPage(ctk.CTkFrame):
         self._refresh()
     
     def _checkout(self):
-        """Handle checkout"""
-        app_state.add_toast("Checkout successful! Thank you for your order. (Simulated)", "success")
-        app_state.clear_cart()
+        """Handle checkout and update product stock"""
+        from models.data_manager import data_manager
+        
+        # Check stock availability first
+        insufficient_stock = []
+        for cart_item in app_state.cart:
+            # Get current product data
+            current_product = data_manager.get_product_by_id(cart_item.id)
+            if current_product and current_product.stock < cart_item.quantity:
+                insufficient_stock.append(f"{current_product.name} (Available: {current_product.stock}, Requested: {cart_item.quantity})")
+        
+        if insufficient_stock:
+            app_state.add_toast(f"Insufficient stock for: {', '.join(insufficient_stock)}", "error")
+            self._refresh()  # Refresh to show updated stock
+            return
+        
+        # Process checkout - decrement stock for each item
+        checkout_successful = True
+        for cart_item in app_state.cart:
+            # Get current product data
+            current_product = data_manager.get_product_by_id(cart_item.id)
+            if current_product:
+                # Calculate new stock
+                new_stock = current_product.stock - cart_item.quantity
+                
+                # Update product with new stock
+                product_data = {
+                    "name": current_product.name,
+                    "description": current_product.description,
+                    "price": current_product.price,
+                    "category": current_product.category,
+                    "stock": new_stock,
+                    "image": current_product.image
+                }
+                
+                success = data_manager.update_product(cart_item.id, product_data)
+                if not success:
+                    checkout_successful = False
+                    break
+        
+        if checkout_successful:
+            app_state.add_toast("Checkout successful! Thank you for your order. (Simulated)", "success")
+            app_state.clear_cart()
+            # Refresh products in app state to reflect stock changes
+            from models.data_manager import data_manager
+            app_state.products = data_manager.get_all_products()
+            app_state.notify_change()
+        else:
+            app_state.add_toast("Checkout failed. Please try again.", "error")
+        
         self._refresh()
     
     def _refresh(self):

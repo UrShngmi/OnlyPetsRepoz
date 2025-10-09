@@ -51,22 +51,28 @@ class Booking:
     time_slot: Literal['morning', 'afternoon']
     id: str = ""
     user_id: str = ""
-    user_name: str = ""
-    user_email: str = ""
-    service_name: str = ""
+    pet_name: str = ""
+    owner_name: str = ""
+    owner_email: str = ""
+    owner_phone: str = ""
     status: str = "confirmed"  # confirmed, cancelled, completed
+    created_at: str = ""
 
 @dataclass
 class AdoptionRequest:
     id: str
     pet_id: str
-    pet_name: str
     user_id: str
-    user_name: str
-    user_email: str
-    request_date: str  # YYYY-MM-DD
+    full_name: str
+    email: str
+    phone: str
+    address: str
+    reason: str = ""
     status: str = "pending"  # pending, approved, rejected
-    notes: str = ""
+    visit_date: str = ""  # Scheduled visit date (YYYY-MM-DD)
+    visit_time: str = ""  # Scheduled visit time
+    admin_notes: str = ""  # Admin notes/comments
+    created_at: str = ""  # Timestamp
 
 @dataclass
 class User:
@@ -84,3 +90,14 @@ class Toast:
     id: int
     message: str
     type: ToastType
+
+@dataclass
+class Notification:
+    id: str
+    user_id: str
+    title: str
+    message: str
+    type: str  # adoption_approved, adoption_rejected, booking_confirmed, etc.
+    read: bool = False
+    created_at: str = ""
+    related_id: str = ""  # ID of related adoption/booking

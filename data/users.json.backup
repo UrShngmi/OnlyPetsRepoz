@@ -6,7 +6,7 @@
     "profile_picture": "assets/default_profile.png",
     "password": "admin123",
     "is_admin": true,
-    "is_current": true
+    "is_current": false
   },
   {
     "id": "1759414984",

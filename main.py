@@ -134,10 +134,20 @@ class OnlyPetsApp(ctk.CTk):
         if hasattr(self, 'toast_container'):
             self.toast_container.update_toasts()
         
+        # Force notification refresh after a short delay to ensure UI is ready
+        if app_state.current_user:
+            self.after(200, self._refresh_notifications)
+        
         # Check for admin redirect
         if app_state.redirect_to_admin:
             app_state.redirect_to_admin = False  # Reset flag
             self.navigate_to("admin")
+            return
+        
+        # Check for home redirect (after admin logout)
+        if app_state.redirect_to_home:
+            app_state.redirect_to_home = False  # Reset flag
+            self.navigate_to("home")
             return
         
         # Show/hide auth modal
@@ -192,18 +202,31 @@ class OnlyPetsApp(ctk.CTk):
             self.current_page = WishlistPage(self.content_scroll, self)
         elif page_name == "cart":
             self.current_page = CartPage(self.content_scroll, self)
+            # Refresh cart data when navigating to cart page
+            if hasattr(self.current_page, 'refresh_data'):
+                self.current_page.refresh_data()
         elif page_name == "booking":
             self.current_page = BookingPage(self.content_scroll, self, booking_type, booking_id)
         elif page_name == "manage_bookings":
             self.current_page = ManageBookingsPage(self.content_scroll, self)
         elif page_name == "admin":
             self.current_page = AdminPage(self.content_scroll, self)
+            # Refresh admin data when navigating to admin page
+            if hasattr(self.current_page, 'refresh_data'):
+                self.current_page.refresh_data()
         
         if self.current_page:
             self.current_page.pack(fill="both", expand=True)
         
-        # Update header to reflect active page
+        # Update header to reflect active page and refresh notifications
         if hasattr(self, 'header'):
+            self.header.update_display()
+            # Force notification refresh after navigation
+            self.after(100, self._refresh_notifications)
+    
+    def _refresh_notifications(self):
+        """Force refresh notifications in header"""
+        if hasattr(self, 'header') and app_state.current_user:
             self.header.update_display()
     
     def _on_closing(self):

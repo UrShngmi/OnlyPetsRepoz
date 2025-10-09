@@ -12,6 +12,11 @@ class AdoptionPage(ctk.CTkFrame):
         self.app = app
         self.current_filter = "All"
         self.search_query = ""
+        
+        # Refresh pets data from data manager to ensure we have latest data
+        from models.data_manager import data_manager
+        app_state.pets = data_manager.get_all_pets()
+        
         self._create_widgets()
     
     def _create_widgets(self):

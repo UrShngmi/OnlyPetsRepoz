@@ -793,21 +793,52 @@ class BookingPage(ctk.CTkFrame):
         if self.current_step == len(self.steps) - 2:
             # Submit
             if self.booking_type == "service":
+                # Service booking submission - save to database
+                from models.data_manager import data_manager
                 from datetime import datetime
-                booking = Booking(
-                    id=str(int(datetime.now().timestamp())),
-                    service_id=self.booking_id,
-                    date=self.form_data['appointment_date'],
-                    time_slot=self.form_data['appointment_time'],
-                    user_id=app_state.current_user.id if app_state.current_user else "",
-                    status="confirmed"
-                )
-                app_state.add_booking(booking)
-                # Add success toast notification
-                app_state.add_toast(f"Service booking confirmed! Your {self.item.name} appointment is scheduled.", "success")
+                
+                booking_data = {
+                    "id": str(int(datetime.now().timestamp())),
+                    "service_id": self.booking_id,
+                    "date": self.form_data['appointment_date'],
+                    "time_slot": self.form_data['appointment_time'],
+                    "user_id": app_state.current_user.id if app_state.current_user else "",
+                    "pet_name": self.form_data.get('pet_name', ''),
+                    "owner_name": self.form_data['name'],
+                    "owner_email": self.form_data['email'],
+                    "owner_phone": self.form_data['phone'],
+                    "status": "confirmed"
+                }
+                
+                success = data_manager.add_booking(booking_data)
+                if success:
+                    app_state.add_toast(f"Service booking confirmed! Your {self.item.name} appointment is scheduled.", "success")
+                else:
+                    app_state.add_toast("Failed to confirm booking. Please try again.", "error")
+                    return
             else:
-                # Pet adoption submission
-                app_state.add_toast(f"Adoption application submitted! We'll contact you about {self.item.name} soon.", "success")
+                # Pet adoption submission - save to database
+                from models.data_manager import data_manager
+                from datetime import datetime
+                
+                adoption_data = {
+                    "id": str(int(datetime.now().timestamp())),
+                    "pet_id": self.booking_id,
+                    "user_id": app_state.current_user.id if app_state.current_user else "",
+                    "full_name": self.form_data['name'],
+                    "email": self.form_data['email'],
+                    "phone": self.form_data['phone'],
+                    "address": self.form_data.get('address', ''),
+                    "reason": self.form_data.get('adoption_reason', ''),
+                    "status": "pending"
+                }
+                
+                success = data_manager.add_adoption_request(adoption_data)
+                if success:
+                    app_state.add_toast(f"Adoption application submitted! We'll contact you about {self.item.name} soon.", "success")
+                else:
+                    app_state.add_toast("Failed to submit adoption application. Please try again.", "error")
+                    return
         
         self.current_step += 1
         # Update breadcrumbs

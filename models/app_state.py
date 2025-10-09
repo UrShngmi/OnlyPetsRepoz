@@ -12,6 +12,7 @@ class AppState:
         # Data
         self.pets: List[Pet] = []
         self.services: List[Service] = []
+        self.products: List[Product] = []
         self.wishlist: List[Pet | Service] = []
         self.cart: List[CartItem] = []
         self.bookings: List[Booking] = []
@@ -24,68 +25,31 @@ class AppState:
         self.is_auth_modal_open: bool = False
         self.is_profile_modal_open: bool = False
         self.redirect_to_admin: bool = False  # Flag to redirect admin users
+        self.redirect_to_home: bool = False  # Flag to redirect to home after logout
         
         # Callbacks for UI updates
         self.on_state_change: Optional[Callable] = None
         
-        # Data file paths
-        self.data_dir = os.path.join(os.path.dirname(__file__), '..', 'data')
-        os.makedirs(self.data_dir, exist_ok=True)
-        self.users_file = os.path.join(self.data_dir, 'users.json')
-        
         # Load initial data
-        self._load_users()
+        self._load_current_user()
         self._load_sample_data()
     
-    def _load_users(self):
-        """Load users from file"""
-        if os.path.exists(self.users_file):
-            try:
-                with open(self.users_file, 'r') as f:
-                    users_data = json.load(f)
-                    # Check for current user
-                    for user_data in users_data:
-                        if user_data.get('is_current'):
-                            self.current_user = User(**{k: v for k, v in user_data.items() if k != 'is_current'})
-                            break
-            except Exception as e:
-                print(f"Error loading users: {e}")
-    
-    def _save_users(self):
-        """Save users to file"""
+    def _load_current_user(self):
+        """Load current user from database"""
         try:
-            users_data = []
-            if os.path.exists(self.users_file):
-                with open(self.users_file, 'r') as f:
-                    users_data = json.load(f)
-            
-            # Update or add current user
-            if self.current_user:
-                user_dict = {
-                    'id': self.current_user.id,
-                    'email': self.current_user.email,
-                    'username': self.current_user.username,
-                    'profile_picture': self.current_user.profile_picture,
-                    'password': self.current_user.password,
-                    'is_admin': self.current_user.is_admin,
-                    'is_current': True
-                }
-                
-                # Remove is_current from all others
-                for user in users_data:
-                    user['is_current'] = False
-                
-                # Update or append
-                existing = next((i for i, u in enumerate(users_data) if u['id'] == self.current_user.id), None)
-                if existing is not None:
-                    users_data[existing] = user_dict
-                else:
-                    users_data.append(user_dict)
-            
-            with open(self.users_file, 'w') as f:
-                json.dump(users_data, f, indent=2)
+            from models.data_manager import data_manager
+            self.current_user = data_manager.get_current_user()
         except Exception as e:
-            print(f"Error saving users: {e}")
+            print(f"Error loading current user: {e}")
+    
+    def _save_current_user(self):
+        """Save current user to database"""
+        try:
+            from models.data_manager import data_manager
+            if self.current_user:
+                data_manager.set_current_user(self.current_user.id)
+        except Exception as e:
+            print(f"Error saving current user: {e}")
     
     def _load_sample_data(self):
         """Load pets and services data from data manager"""
@@ -338,45 +302,45 @@ class AppState:
     # Auth methods
     def signup(self, email: str, password: str) -> bool:
         """Sign up a new user"""
-        # Load existing users
-        users_data = []
-        if os.path.exists(self.users_file):
-            with open(self.users_file, 'r') as f:
-                users_data = json.load(f)
+        from models.data_manager import data_manager
         
         # Check if user exists
-        if any(u['email'] == email for u in users_data):
+        existing_user = data_manager.get_user_by_email(email)
+        if existing_user:
             self.add_toast('An account with this email already exists.', 'error')
             return False
         
         # Create new user
-        new_user = User(
-            id=str(int(datetime.now().timestamp())),
-            email=email,
-            username=email.split('@')[0],
-            profile_picture='assets/default_profile.png',
-            password=password
-        )
+        user_data = {
+            'id': str(int(datetime.now().timestamp())),
+            'email': email,
+            'username': email.split('@')[0],
+            'profile_picture': 'assets/default_profile.png',
+            'password': password,
+            'is_admin': False,
+            'is_current': True
+        }
         
-        self.current_user = new_user
-        self._save_users()
-        self.is_auth_modal_open = False
-        self.is_profile_modal_open = True
-        self.notify_change()
-        return True
+        success = data_manager.add_user(user_data)
+        if success:
+            self.current_user = data_manager.get_user_by_email(email)
+            self.is_auth_modal_open = False
+            self.is_profile_modal_open = True
+            self.notify_change()
+            return True
+        else:
+            self.add_toast('Failed to create account. Please try again.', 'error')
+            return False
     
     def login(self, email: str, password: str) -> bool:
         """Log in an existing user"""
-        users_data = []
-        if os.path.exists(self.users_file):
-            with open(self.users_file, 'r') as f:
-                users_data = json.load(f)
+        from models.data_manager import data_manager
         
-        user_data = next((u for u in users_data if u['email'] == email and u['password'] == password), None)
+        user = data_manager.get_user_by_email(email)
         
-        if user_data:
-            self.current_user = User(**{k: v for k, v in user_data.items() if k != 'is_current'})
-            self._save_users()
+        if user and user.password == password:
+            self.current_user = user
+            data_manager.set_current_user(user.id)
             self.is_auth_modal_open = False
             
             # Check if user is admin and set redirect flag
@@ -395,6 +359,7 @@ class AppState:
     def social_login(self, provider: str):
         """Simulate social login"""
         import random
+        from models.data_manager import data_manager
         
         mock_data = {
             'google': {
@@ -412,55 +377,83 @@ class AppState:
         data = mock_data.get(provider, mock_data['google'])
         
         # Check if user exists
-        users_data = []
-        if os.path.exists(self.users_file):
-            with open(self.users_file, 'r') as f:
-                users_data = json.load(f)
+        existing_user = data_manager.get_user_by_email(data['email'])
         
-        user_data = next((u for u in users_data if f'@{provider}.com' in u['email']), None)
-        
-        if user_data:
-            self.current_user = User(**{k: v for k, v in user_data.items() if k != 'is_current'})
+        if existing_user:
+            self.current_user = existing_user
+            data_manager.set_current_user(existing_user.id)
             self.add_toast(f'Welcome back, {self.current_user.username}!', 'success')
         else:
-            self.current_user = User(
-                id=str(int(datetime.now().timestamp())),
-                email=data['email'],
-                username=data['username'],
-                profile_picture=data['profile_picture'],
-                password=''
-            )
-            self.is_profile_modal_open = True
-            self.add_toast('Account created successfully! Please review your profile.', 'success')
+            # Create new user
+            user_data = {
+                'id': str(int(datetime.now().timestamp())),
+                'email': data['email'],
+                'username': data['username'],
+                'profile_picture': data['profile_picture'],
+                'password': '',
+                'is_admin': False,
+                'is_current': True
+            }
+            
+            success = data_manager.add_user(user_data)
+            if success:
+                self.current_user = data_manager.get_user_by_email(data['email'])
+                self.is_profile_modal_open = True
+                self.add_toast('Account created successfully! Please review your profile.', 'success')
         
-        self._save_users()
         self.is_auth_modal_open = False
         self.notify_change()
     
     def logout(self):
-        """Log out current user"""
+        """Log out current user and reset all user-related data"""
+        from models.data_manager import data_manager
+        
+        was_admin = self.current_user and self.current_user.is_admin
         self.current_user = None
-        # Update users file
-        if os.path.exists(self.users_file):
-            with open(self.users_file, 'r') as f:
-                users_data = json.load(f)
-            for user in users_data:
-                user['is_current'] = False
-            with open(self.users_file, 'w') as f:
-                json.dump(users_data, f, indent=2)
+        
+        # Clear current user in database
+        data_manager.clear_current_user()
+        
+        # Reset all user-related data to default state
+        self.wishlist = []
+        self.cart = []
+        self.bookings = []
+        
+        # Close any open modals
+        self.is_auth_modal_open = False
+        self.is_profile_modal_open = False
+        
         self.add_toast('You have been signed out.', 'info')
+        # Set flag to redirect to home (for both admin and regular users)
+        self.redirect_to_home = True
         self.notify_change()
     
     def update_user_profile(self, user_id: str, username: str = None, profile_picture: str = None):
         """Update user profile"""
+        from models.data_manager import data_manager
+        
         if self.current_user and self.current_user.id == user_id:
             if username:
                 self.current_user.username = username
             if profile_picture:
                 self.current_user.profile_picture = profile_picture
             
-            self._save_users()
-            self.add_toast('Profile updated successfully!', 'success')
+            # Update in database
+            user_data = {
+                'email': self.current_user.email,
+                'username': self.current_user.username,
+                'password': self.current_user.password,
+                'profile_picture': self.current_user.profile_picture,
+                'is_admin': self.current_user.is_admin,
+                'is_current': True
+            }
+            
+            success = data_manager.update_user(user_id, user_data)
+            if success:
+                self.add_toast('Profile updated successfully!', 'success')
+            else:
+                self.add_toast('Failed to update profile.', 'error')
+            
             self.notify_change()
 
 # Global app state instance
