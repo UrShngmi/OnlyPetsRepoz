@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from models.app_state import app_state
 from utils.colors import *
+from config.admin_config import AdminConfig
 from views.header import Header
 from views.home_page import HomePage
 from views.adoption_page import AdoptionPage
@@ -251,6 +252,13 @@ def main():
         os.makedirs(os.path.join(assets_dir, 'services'), exist_ok=True)
         os.makedirs(os.path.join(assets_dir, 'products'), exist_ok=True)
         print("Assets directories created. Please add images to the 'assets' folder.")
+    
+    # Display admin credentials on startup
+    print("\n" + "="*60)
+    print("ONLYPETS APPLICATION STARTED")
+    print("="*60)
+    AdminConfig.print_credentials()
+    print("="*60 + "\n")
     
     app = OnlyPetsApp()
     app.mainloop()

@@ -95,6 +95,6 @@ print("=" * 70)
 print("\nTo start the application, run:")
 print("  python main.py")
 print("\nDefault admin credentials:")
-print("  Email: admin@onlypets.com")
-print("  Password: admin123")
+from config.admin_config import AdminConfig
+AdminConfig.print_credentials()
 print("=" * 70)

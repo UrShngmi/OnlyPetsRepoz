@@ -6,9 +6,8 @@ echo ========================================
 echo.
 echo Starting application...
 echo.
-echo Admin Credentials:
-echo   Email: admin@onlypets.com
-echo   Password: admin123
+echo NOTE: Admin credentials will be displayed
+echo       when the application starts.
 echo.
 echo ========================================
 echo.

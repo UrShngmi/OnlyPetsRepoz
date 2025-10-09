@@ -52,6 +52,13 @@ class MySQLDataManager:
             if product_count == 0:
                 self._insert_default_products(cursor)
             
+            # Check if users table is empty and insert default admin user
+            cursor.execute("SELECT COUNT(*) FROM users")
+            user_count = cursor.fetchone()[0]
+            
+            if user_count == 0:
+                self._insert_default_admin_user(cursor)
+            
             conn.commit()
             cursor.close()
             conn.close()
@@ -152,6 +159,29 @@ class MySQLDataManager:
             INSERT INTO products (id, name, description, price, category, stock, image)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
         """, default_products)
+    
+    def _insert_default_admin_user(self, cursor):
+        """Insert default admin user"""
+        from config.admin_config import AdminConfig
+        
+        admin_data = AdminConfig.get_admin_data()
+        default_admin = (
+            admin_data["id"],
+            admin_data["email"],
+            admin_data["username"],
+            admin_data["password"],
+            admin_data["profile_picture"],
+            admin_data["is_admin"],
+            admin_data["is_current"]
+        )
+        
+        cursor.execute("""
+            INSERT INTO users (id, email, username, password, profile_picture, is_admin, is_current)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+        """, default_admin)
+        
+        print("Default admin user created successfully!")
+        AdminConfig.print_credentials()
     
     # Pet CRUD operations
     def get_all_pets(self) -> List[Pet]:
